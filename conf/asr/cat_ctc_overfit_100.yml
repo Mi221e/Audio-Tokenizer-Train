@@ -1,0 +1,48 @@
+output_dir: /data1/models/arc_audio_tokenizer/cat_ctc_overfit100
+
+train_manifest: /home/chenmingzhen/Arc_Audio_Tokenizer/descript-audio-codec/data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
+val_manifest: /home/chenmingzhen/Arc_Audio_Tokenizer/descript-audio-codec/data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
+
+ctc_tokenizer_path: ""
+ctc_lowercase: false
+
+num_codebooks: 32
+codebook_size: 1024
+max_audio_frames: 1500
+max_text_tokens: 256
+
+model_dim: 512
+num_encoder_layers: 6
+num_attention_heads: 8
+ff_dim: 2048
+dropout: 0.1
+layerdrop: 0.0
+
+train_batch_size: 2
+eval_batch_size: 2
+gradient_accumulation_steps: 1
+num_workers: 2
+num_epochs: 1000
+
+peak_lr: 5.0e-4
+weight_decay: 0.01
+warmup_ratio: 0.03
+lr_scheduler: cosine
+max_grad_norm: 1.0
+
+seed: 0
+bf16: true
+
+logging_steps: 10
+eval_steps: 100
+save_steps: 100
+eval_max_batches: 32
+eval_num_print_samples: 5
+
+metric: wer
+
+use_wandb: false
+wandb_project: cat-ctc
+wandb_entity: mizzle-uestc
+wandb_run_name: cat_ctc_overfit100
+wandb_notes: ""

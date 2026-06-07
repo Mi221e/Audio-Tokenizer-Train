@@ -1,0 +1,165 @@
+# ==============================================================================
+# CAT / MOSS-Audio-Tokenizer  —  Small debug configuration
+#
+# Designed for quick iteration on a single GPU with minimal VRAM.
+# All dimensions are reduced; no LLM; 4 codebooks; 2-second segments.
+#
+# Usage:
+#   python scripts/train_cat.py --args.load conf/cat/small.yml
+# ==============================================================================
+
+training_stage: 1
+seed: 0
+save_path: runs/cat_small
+num_iters: 20000
+batch_size: 8
+val_batch_size: 2
+num_workers: 4
+valid_freq: 4000
+sample_freq: 1000
+save_iters: [4000, 8000, 12000, 16000, 20000]
+val_idx: [0, 1, 2, 3]
+
+lambdas:
+  mel/loss:             15.0
+  sem/loss:             0.0    # disabled (no LLM in small config)
+  vq/commitment_loss:   0.25
+  vq/codebook_loss:     1.0
+  adv/gen_loss:         1.0
+  adv/feat_loss:        2.0
+
+# ── CAT model (small) ─────────────────────────────────────────────────────
+CAT:
+  sample_rate: 24000
+  downsample_rate: 1920
+  causal_context_duration: 10.0
+
+  encoder_kwargs:
+    - module_type: PatchedPretransform
+      patch_size: 240
+    - module_type: Transformer
+      input_dimension: 240
+      output_dimension: 64
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 2
+    - module_type: Transformer
+      input_dimension: 128
+      output_dimension: 64
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 2
+    - module_type: Transformer
+      input_dimension: 128
+      output_dimension: 64
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 2
+    - module_type: Transformer
+      input_dimension: 128
+      output_dimension: 64
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+
+  decoder_kwargs:
+    - module_type: Transformer
+      input_dimension: 64
+      output_dimension: 128
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 2
+    - module_type: Transformer
+      input_dimension: 64
+      output_dimension: 128
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 2
+    - module_type: Transformer
+      input_dimension: 64
+      output_dimension: 128
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 2
+    - module_type: Transformer
+      input_dimension: 64
+      output_dimension: 240
+      d_model: 128
+      num_heads: 4
+      num_layers: 2
+      dim_feedforward: 256
+    - module_type: PatchedPretransform
+      patch_size: 240
+
+  quantizer_kwargs:
+    input_dim: 64
+    rvq_dim: 32
+    output_dim: 64
+    n_codebooks: 4
+    codebook_size: 64
+    codebook_dim: 8
+    quantizer_dropout: 1.0
+
+# ── Discriminator ─────────────────────────────────────────────────────────
+Discriminator:
+  rates: []
+  periods: [2, 3, 5, 7, 11]
+  fft_sizes: [2048, 1024, 512]
+  sample_rate: 24000
+
+# ── No LLM for small config ───────────────────────────────────────────────
+# Set use_semantic: true and provide llm_name to enable semantic supervision.
+llm_name: ""
+llm_audio_dim: 64
+use_semantic: false
+freeze_llm: false   # ignored when use_semantic is false
+
+# ── Optimiser ─────────────────────────────────────────────────────────────
+# ── Optimiser (argbind flat-key format) ──────────────────────────────────
+generator/AdamW.lr: 1.0e-4
+generator/AdamW.betas: [0.9, 0.999]
+generator/AdamW.weight_decay: 0.01
+generator/ExponentialLR.gamma: 0.999996
+
+discriminator/AdamW.lr: 3.0e-4
+discriminator/AdamW.betas: [0.8, 0.99]
+discriminator/AdamW.weight_decay: 0.0
+discriminator/ExponentialLR.gamma: 0.999996
+
+# ── Data (argbind flat-key format) ───────────────────────────────────────
+train/build_audio_text_dataset.manifest_path: "/data1/datasetes/arabic/arabic_dataset/fleurs/train_cat.tsv"
+train/build_audio_text_dataset.sample_rate: 24000
+train/build_audio_text_dataset.segment_duration: 2.0
+train/build_audio_text_dataset.random_crop: true
+train/build_audio_text_dataset.llm_name: ""
+
+val/build_audio_text_dataset.manifest_path: "/data1/datasetes/arabic/arabic_dataset/fleurs/dev_cat.tsv"
+val/build_audio_text_dataset.sample_rate: 24000
+val/build_audio_text_dataset.segment_duration: 2.0
+val/build_audio_text_dataset.random_crop: false
+val/build_audio_text_dataset.llm_name: ""
+
+# ── Mel loss (argbind flat-key format) ────────────────────────────────────
+CATMelSpectrogramLoss.mag_weight: 0.0
+CATMelSpectrogramLoss.log_weight: 1.0
+CATMelSpectrogramLoss.pow: 2.0
+CATMelSpectrogramLoss.clamp_eps: 1.0e-5
