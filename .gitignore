@@ -174,3 +174,7 @@ archived/
 encoded_out/
 recon/
 recons/
+
+# Local agent/editor metadata
+docs/superpowers/
+.vscode/
