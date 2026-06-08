@@ -39,7 +39,7 @@ Usage (DDP, stage 2, resume from stage-1 ckpt):
 import os
 import sys
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -54,7 +54,6 @@ from torch.utils.data import DataLoader
 from torch.utils.data.distributed import DistributedSampler
 from torch.utils.tensorboard import SummaryWriter
 
-import audio_tokenizer
 from audio_tokenizer.models.cat import CAT
 from audio_tokenizer.models.discriminator import Discriminator
 from audio_tokenizer.nn.loss import CATMelSpectrogramLoss, GANLoss, SemanticCrossEntropyLoss
@@ -207,33 +206,33 @@ def load(
     if resume:
         resume_root = Path(resume_from) if resume_from else Path(save_path)
         resume_folder = resume_root / tag
-        kwargs = {
-            "folder": str(resume_folder),
-            "map_location": "cpu",
-            "package": not load_weights,
-            # PyTorch >= 2.6 defaults torch.load(weights_only=True), which breaks
-            # tracker/optimizer states saved with pickled containers.
-            # Local checkpoints are trusted in this workflow.
-            "weights_only": False,
-        }
-        tracker.print(f"Resuming from {str(Path('.').absolute())}/{kwargs['folder']}")
-        if not Path(kwargs["folder"]).exists():
+        tracker.print(f"Resuming from {str(Path('.').absolute())}/{resume_folder}")
+        if not resume_folder.exists():
             raise FileNotFoundError(
-                f"resume=True but checkpoint folder not found: {kwargs['folder']}. "
+                f"resume=True but checkpoint folder not found: {resume_folder}. "
                 "Use --resume_from (or legacy --load_path) to point to a valid stage-1 run directory."
             )
-        if (Path(kwargs["folder"]) / "cat").exists():
-            generator, g_extra = CAT.load_from_folder(**kwargs)
-        if (Path(kwargs["folder"]) / "discriminator").exists():
-            discriminator, d_extra = Discriminator.load_from_folder(**kwargs)
-        if generator is None:
-            raise FileNotFoundError(
-                f"resume=True but no CAT checkpoint under: {kwargs['folder']}/cat. "
-                "Refusing to continue with random initialization."
+        generator = CAT.from_pretrained(resume_folder)
+        training_state_dir = resume_folder / "training_state"
+        if training_state_dir.exists() and not load_weights:
+            for filename in ("optimizer.pth", "scheduler.pth", "tracker.pth"):
+                path = training_state_dir / filename
+                if path.exists():
+                    g_extra[filename] = torch.load(
+                        path,
+                        map_location="cpu",
+                        weights_only=False,
+                    )
+        if (resume_folder / "discriminator").exists():
+            discriminator, d_extra = Discriminator.load_from_folder(
+                folder=str(resume_folder),
+                map_location="cpu",
+                package=not load_weights,
+                weights_only=False,
             )
 
     if generator is None:
-        generator = CAT(config_path=generator_config) if generator_config else CAT()
+        generator = CAT.from_pretrained(generator_config) if generator_config else CAT()
     tracker.print(generator)
     _sample_rate = generator.sample_rate  # cache before prepare_model wraps it
 
@@ -535,9 +534,12 @@ def checkpoint(state: State, save_iters: list, save_path: str, accel):
             "metadata.pth": metadata,
         }
         accel.unwrap(state.generator).metadata = metadata
-        accel.unwrap(state.generator).save_to_folder(
-            f"{save_path}/{tag}", generator_extra
-        )
+        generator_dir = Path(save_path) / tag
+        accel.unwrap(state.generator).save_pretrained(generator_dir)
+        training_state_dir = generator_dir / "training_state"
+        training_state_dir.mkdir(exist_ok=True, parents=True)
+        for filename, payload in generator_extra.items():
+            torch.save(payload, training_state_dir / filename)
         if state.discriminator is not None and state.optimizer_d is not None:
             disc_extra = {
                 "optimizer.pth": state.optimizer_d.state_dict(),

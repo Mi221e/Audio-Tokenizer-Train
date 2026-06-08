@@ -30,7 +30,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 try:
-    from transformers import AutoModelForCausalLM, AutoTokenizer, AutoConfig
+    from transformers import AutoModelForCausalLM, AutoTokenizer
     HF_AVAILABLE = True
 except ImportError:
     HF_AVAILABLE = False

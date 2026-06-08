@@ -9,25 +9,11 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file
 
-from audio_tokenizer.hf_moss import load_hf_moss_model
 from audio_tokenizer.models.cat import CAT
 
 
 MODEL_DIR = Path("/data2/dataarc/chenmingzhen/TTS_models/MOSS-Audio-Tokenizer")
 REPORT_PATH = Path(__file__).with_name("official_vs_repo_cat_validation.json")
-
-
-def map_official_key(key: str) -> str:
-    return (
-        key.replace(".self_attn.in_projs.0.weight", ".attn.qkv_proj.weight")
-        .replace(".self_attn.out_projs.0.weight", ".attn.out_proj.weight")
-        .replace(".linear1.weight", ".ff.0.weight")
-        .replace(".linear2.weight", ".ff.2.weight")
-        .replace(".layer_scale_1.scale", ".ls1.scale")
-        .replace(".layer_scale_2.scale", ".ls2.scale")
-        .replace(".parametrizations.weight.original0", ".weight_g")
-        .replace(".parametrizations.weight.original1", ".weight_v")
-    )
 
 
 def load_official_safetensors(model_dir: Path) -> dict[str, torch.Tensor]:
@@ -37,6 +23,30 @@ def load_official_safetensors(model_dir: Path) -> dict[str, torch.Tensor]:
     for shard in shards:
         state.update(load_file(model_dir / shard, device="cpu"))
     return state
+
+
+def patch_transformers_config_alias() -> None:
+    """Keep official remote-code loading compatible across Transformers versions."""
+    import transformers.configuration_utils as config_utils
+
+    if not hasattr(config_utils, "PreTrainedConfig") and hasattr(
+        config_utils, "PretrainedConfig"
+    ):
+        config_utils.PreTrainedConfig = config_utils.PretrainedConfig
+
+
+def load_official_model(model_dir: Path, device: str):
+    """Load the official HF remote-code model for output comparison only."""
+    from transformers import AutoModel
+
+    patch_transformers_config_alias()
+    model = AutoModel.from_pretrained(
+        str(model_dir),
+        trust_remote_code=True,
+        local_files_only=True,
+        low_cpu_mem_usage=True,
+    ).eval()
+    return model.to(device)
 
 
 def tensor_stats(a: torch.Tensor, b: torch.Tensor) -> dict[str, float | list[int]]:
@@ -58,35 +68,32 @@ def main() -> None:
     repo_model = CAT.from_config_file(MODEL_DIR).to(device).eval()
     repo_state = repo_model.state_dict()
 
-    direct = repo_model.load_state_dict(official_state, strict=False)
-    mapped_state = {map_official_key(k): v for k, v in official_state.items()}
-
-    mapped_missing = sorted(set(repo_state) - set(mapped_state))
-    mapped_extra = sorted(set(mapped_state) - set(repo_state))
-    mapped_shape_mismatches = sorted(
+    direct_missing = sorted(set(repo_state) - set(official_state))
+    direct_extra = sorted(set(official_state) - set(repo_state))
+    direct_shape_mismatches = sorted(
         {
             key: {
                 "repo": list(repo_state[key].shape),
-                "official_mapped": list(mapped_state[key].shape),
+                "official": list(official_state[key].shape),
             }
-            for key in set(repo_state) & set(mapped_state)
-            if repo_state[key].shape != mapped_state[key].shape
+            for key in set(repo_state) & set(official_state)
+            if repo_state[key].shape != official_state[key].shape
         }.items()
     )
 
-    mapped_load_status = "not_attempted"
-    mapped_load_error = ""
-    if not mapped_missing and not mapped_extra and not mapped_shape_mismatches:
+    direct_load_status = "not_attempted"
+    direct_load_error = ""
+    if not direct_missing and not direct_extra and not direct_shape_mismatches:
         try:
-            repo_model.load_state_dict(mapped_state, strict=True)
-            mapped_load_status = "passed"
+            repo_model.load_state_dict(official_state, strict=True)
+            direct_load_status = "passed"
         except Exception as exc:  # pragma: no cover - validation artifact
-            mapped_load_status = "failed"
-            mapped_load_error = repr(exc)
+            direct_load_status = "failed"
+            direct_load_error = repr(exc)
 
     output_validation: dict[str, object] = {"status": "blocked"}
-    if mapped_load_status == "passed":
-        official_model = load_hf_moss_model(MODEL_DIR, device=device).eval()
+    if direct_load_status == "passed":
+        official_model = load_official_model(MODEL_DIR, device=device).eval()
         # Exactly one final tokenizer frame. This keeps CPU validation practical.
         audio = torch.linspace(-0.5, 0.5, steps=1920, dtype=torch.float32).view(1, 1, -1)
 
@@ -143,44 +150,27 @@ def main() -> None:
     report = {
         "official_model_dir": str(MODEL_DIR),
         "repo_model_class": "audio_tokenizer.models.cat.CAT",
-        "repo_model_construction": "CAT.from_config_file(official_model_dir)",
+        "repo_model_construction": "CAT.from_pretrained(official_model_dir)",
         "validation_steps": {
             "1_load_official_weights": {
-                "status": "passed_with_key_mapping"
-                if mapped_load_status == "passed"
-                else "failed",
-                "native_strict_load_status": "failed",
-                "native_strict_load_reason": (
-                    "Official HF safetensors use different module names, so direct "
-                    "strict loading into this repo's CAT state_dict is not possible."
-                ),
-                "native_missing_key_count": len(direct.missing_keys),
-                "native_unexpected_key_count": len(direct.unexpected_keys),
-                "mapped_strict_load_status": mapped_load_status,
-                "mapped_strict_load_error": mapped_load_error,
+                "status": "passed" if direct_load_status == "passed" else "failed",
+                "native_strict_load_status": direct_load_status,
+                "native_strict_load_error": direct_load_error,
+                "native_missing_key_count": len(direct_missing),
+                "native_unexpected_key_count": len(direct_extra),
             },
             "2_parameter_name_and_shape_alignment": {
-                "status": "passed_with_key_mapping"
-                if not mapped_missing and not mapped_extra and not mapped_shape_mismatches
+                "status": "passed"
+                if not direct_missing and not direct_extra and not direct_shape_mismatches
                 else "failed",
                 "official_key_count": len(official_state),
                 "repo_key_count": len(repo_state),
                 "exact_key_matches": len(exact_key_matches),
                 "exact_key_and_shape_matches": len(exact_key_and_shape_matches),
-                "mapped_key_count": len(mapped_state),
-                "mapped_missing_key_count": len(mapped_missing),
-                "mapped_extra_key_count": len(mapped_extra),
-                "mapped_shape_mismatch_count": len(mapped_shape_mismatches),
-                "mapping_rules": [
-                    "self_attn.in_projs.0.weight -> attn.qkv_proj.weight",
-                    "self_attn.out_projs.0.weight -> attn.out_proj.weight",
-                    "linear1.weight -> ff.0.weight",
-                    "linear2.weight -> ff.2.weight",
-                    "layer_scale_1.scale -> ls1.scale",
-                    "layer_scale_2.scale -> ls2.scale",
-                    "parametrizations.weight.original0 -> weight_g",
-                    "parametrizations.weight.original1 -> weight_v",
-                ],
+                "direct_missing_key_count": len(direct_missing),
+                "direct_extra_key_count": len(direct_extra),
+                "direct_shape_mismatch_count": len(direct_shape_mismatches),
+                "mapping_rules": [],
             },
             "3_same_input_output_consistency": output_validation,
         },

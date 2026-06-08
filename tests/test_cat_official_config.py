@@ -1,5 +1,8 @@
 import json
 
+import torch
+from safetensors.torch import load_file
+
 from audio_tokenizer.models.cat import CAT
 
 
@@ -69,3 +72,46 @@ def test_cat_loads_config_json_from_hf_model_directory(tmp_path):
 
     assert model.sample_rate == 24000
     assert model.n_codebooks == 2
+
+
+def test_cat_state_dict_uses_official_hf_parameter_names():
+    model = CAT.from_hf_config(_tiny_official_config())
+    keys = set(model.state_dict())
+
+    assert "encoder.1.transformer.layers.0.self_attn.in_projs.0.weight" in keys
+    assert "encoder.1.transformer.layers.0.self_attn.out_projs.0.weight" in keys
+    assert "encoder.1.transformer.layers.0.layer_scale_1.scale" in keys
+    assert "encoder.1.transformer.layers.0.linear1.weight" in keys
+    assert "encoder.1.transformer.layers.0.linear2.weight" in keys
+    assert "quantizer.quantizers.0.in_proj.parametrizations.weight.original0" in keys
+    assert "encoder.1.transformer.layers.0.attn.qkv_proj.weight" not in keys
+    assert "quantizer.quantizers.0.in_proj.weight_g" not in keys
+
+
+def test_cat_save_pretrained_writes_hf_config_and_safetensors(tmp_path):
+    model = CAT.from_hf_config(_tiny_official_config())
+    with torch.no_grad():
+        model.state_dict()["encoder.1.input_proj.weight"].fill_(0.25)
+
+    model.save_pretrained(tmp_path)
+
+    config = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
+    state = load_file(tmp_path / "model.safetensors")
+
+    assert config["model_type"] == "moss-audio-tokenizer"
+    assert config["sampling_rate"] == 24000
+    assert config["quantizer_kwargs"]["num_quantizers"] == 2
+    assert "encoder.1.input_proj.weight" in state
+    assert torch.equal(state["encoder.1.input_proj.weight"], model.state_dict()["encoder.1.input_proj.weight"])
+
+
+def test_asr_cat_loader_reads_hf_safetensors_checkpoint(tmp_path):
+    from audio_tokenizer.asr.cat_tokenizer import load_cat_model
+
+    model = CAT.from_hf_config(_tiny_official_config())
+    model.save_pretrained(tmp_path)
+
+    loaded = load_cat_model(str(tmp_path), device="cpu")
+
+    assert loaded.sample_rate == model.sample_rate
+    assert loaded.n_codebooks == model.n_codebooks

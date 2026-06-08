@@ -1,37 +1,25 @@
 {
   "official_model_dir": "/data2/dataarc/chenmingzhen/TTS_models/MOSS-Audio-Tokenizer",
   "repo_model_class": "audio_tokenizer.models.cat.CAT",
-  "repo_model_construction": "CAT.from_config_file(official_model_dir)",
+  "repo_model_construction": "CAT.from_pretrained(official_model_dir)",
   "validation_steps": {
     "1_load_official_weights": {
-      "status": "passed_with_key_mapping",
-      "native_strict_load_status": "failed",
-      "native_strict_load_reason": "Official HF safetensors use different module names, so direct strict loading into this repo's CAT state_dict is not possible.",
-      "native_missing_key_count": 948,
-      "native_unexpected_key_count": 948,
-      "mapped_strict_load_status": "passed",
-      "mapped_strict_load_error": ""
+      "status": "passed",
+      "native_strict_load_status": "passed",
+      "native_strict_load_error": "",
+      "native_missing_key_count": 0,
+      "native_unexpected_key_count": 0
     },
     "2_parameter_name_and_shape_alignment": {
-      "status": "passed_with_key_mapping",
+      "status": "passed",
       "official_key_count": 1600,
       "repo_key_count": 1600,
-      "exact_key_matches": 652,
-      "exact_key_and_shape_matches": 652,
-      "mapped_key_count": 1600,
-      "mapped_missing_key_count": 0,
-      "mapped_extra_key_count": 0,
-      "mapped_shape_mismatch_count": 0,
-      "mapping_rules": [
-        "self_attn.in_projs.0.weight -> attn.qkv_proj.weight",
-        "self_attn.out_projs.0.weight -> attn.out_proj.weight",
-        "linear1.weight -> ff.0.weight",
-        "linear2.weight -> ff.2.weight",
-        "layer_scale_1.scale -> ls1.scale",
-        "layer_scale_2.scale -> ls2.scale",
-        "parametrizations.weight.original0 -> weight_g",
-        "parametrizations.weight.original1 -> weight_v"
-      ]
+      "exact_key_matches": 1600,
+      "exact_key_and_shape_matches": 1600,
+      "direct_missing_key_count": 0,
+      "direct_extra_key_count": 0,
+      "direct_shape_mismatch_count": 0,
+      "mapping_rules": []
     },
     "3_same_input_output_consistency": {
       "status": "passed",

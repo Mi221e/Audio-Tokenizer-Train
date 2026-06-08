@@ -100,6 +100,7 @@ Small debug config:
 ```bash
 python scripts/train_cat.py \
   --args.load conf/cat/small.yml \
+  --generator_config /path/to/MOSS-Audio-Tokenizer \
   --training_stage 1 \
   --save_path runs/cat_small
 ```
@@ -109,6 +110,7 @@ Full stage 1:
 ```bash
 python scripts/train_cat.py \
   --args.load conf/cat/base.yml \
+  --generator_config /path/to/MOSS-Audio-Tokenizer \
   --training_stage 1 \
   --save_path runs/cat_base_s1
 ```
@@ -129,38 +131,34 @@ For distributed training, launch the same script with `torchrun`:
 ```bash
 torchrun --nproc_per_node 8 scripts/train_cat.py \
   --args.load conf/cat/base.yml \
+  --generator_config /path/to/MOSS-Audio-Tokenizer \
   --training_stage 1 \
   --save_path runs/cat_base_s1
 ```
 
-Update manifest paths, model paths, batch sizes, and worker counts in the YAML
-configs for your machine before running full training.
+`generator_config` points to a Hugging Face-style MOSS-Audio-Tokenizer
+directory containing `config.json` and `model*.safetensors`. Training
+checkpoints are saved in the same HF-compatible format: `config.json`,
+`model.safetensors`, optional remote-code files, and `training_state/` for
+optimizer and tracker state. Update manifest paths, model paths, batch sizes,
+and worker counts in the YAML configs for your machine before running full
+training.
 
 ## CAT Inference
 
 Use `scripts/infer_cat.py` for reconstruction or tokenization checks against a
-CAT checkpoint trained and saved by this repository:
+HF-style MOSS/CAT checkpoint:
 
 ```bash
 python scripts/infer_cat.py --help
 ```
 
-Official Hugging Face MOSS-Audio-Tokenizer checkpoints use a different
-`config.json` plus `model-*.safetensors` format. Use `scripts/infer_hf_moss.py`
-for those checkpoints:
-
 ```bash
-python scripts/infer_hf_moss.py reconstruct \
-  --model /path/to/MOSS-Audio-Tokenizer \
+python scripts/infer_cat.py reconstruct \
+  --checkpoint /path/to/MOSS-Audio-Tokenizer \
   --input /path/to/audio.wav \
-  --output runs/hf_moss_recon.wav \
-  --codes_output runs/hf_moss_codes.npy \
-  --summary runs/hf_moss_summary.json
+  --output runs/recon.wav
 ```
-
-This path loads the official checkpoint with `trust_remote_code=True` and keeps
-the original `scripts/infer_cat.py` path dedicated to this repo's own CAT
-checkpoints.
 
 ## CAT-ASR And CAT-CTC
 
@@ -198,9 +196,11 @@ checkpoints, Hugging Face model paths, and GPU resources.
 
 ## Checkpoint Compatibility
 
-New checkpoints are saved under the `audio_tokenizer.*` package path. This repo
-does not keep a `dac` compatibility package, so checkpoints serialized with old
-`dac.*` module paths are not guaranteed to load.
+CAT checkpoints use the Hugging Face MOSS-Audio-Tokenizer layout by default.
+The generator weights are stored as safetensors with official parameter names,
+so official HF checkpoints can be loaded directly by training and inference
+code without an external key conversion step. Optimizer and tracker state are
+stored separately under `training_state/`.
 
 ## Acknowledgements
 

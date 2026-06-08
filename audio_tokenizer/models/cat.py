@@ -9,26 +9,26 @@ Architecture overview:
   Quantizer: 32-layer RVQ with rvq_dim=512 bottleneck, codebook_size=1024
   Decoder: mirror of encoder (strictly causal)
 
-The CAT class inherits BaseModel + CodecMixin from DAC so that
-  save_to_folder / load_from_folder / compress / decompress all work out of the
-  box, exactly as they do for the original DAC model.
+The CAT class saves and loads generator weights using the Hugging Face
+MOSS-Audio-Tokenizer safetensors layout. CodecMixin keeps the lightweight
+compress/decompress helpers available for local workflows.
 """
 
 import copy
 import json
 import math
+import shutil
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import List, Optional
 
 import torch
 import torch.nn as nn
 from audiotools.ml import BaseModel
+from safetensors.torch import load_file, save_file
 
 from audio_tokenizer.models.base import CodecMixin
 from audio_tokenizer.nn.quantize import CATResidualVectorQuantize
 from audio_tokenizer.nn.transformer import (
-    PatchedPretransform,
-    ProjectedTransformer,
     build_encoder_stage,
     build_decoder_stage,
 )
@@ -122,6 +122,24 @@ def load_cat_config(path: str | Path) -> dict:
     return json.loads(config_path.read_text(encoding="utf-8"))
 
 
+def load_hf_safetensors(path: str | Path) -> dict[str, torch.Tensor]:
+    """Load a single-file or sharded HF safetensors checkpoint."""
+    model_dir = Path(path)
+    single_file = model_dir / "model.safetensors"
+    index_file = model_dir / "model.safetensors.index.json"
+    if single_file.exists():
+        return load_file(single_file, device="cpu")
+    if index_file.exists():
+        index = json.loads(index_file.read_text(encoding="utf-8"))
+        state: dict[str, torch.Tensor] = {}
+        for shard in sorted(set(index["weight_map"].values())):
+            state.update(load_file(model_dir / shard, device="cpu"))
+        return state
+    raise FileNotFoundError(
+        f"No model.safetensors or model.safetensors.index.json found in {model_dir}"
+    )
+
+
 # ---------------------------------------------------------------------------
 # CAT model
 # ---------------------------------------------------------------------------
@@ -156,8 +174,12 @@ class CAT(BaseModel, CodecMixin):
         config_path: str = "",
     ):
         super().__init__()
+        self.hf_code_source_dir: str | None = None
 
         if config_path:
+            config_path_obj = Path(config_path)
+            if config_path_obj.is_dir():
+                self.hf_code_source_dir = str(config_path_obj)
             config = load_cat_config(config_path)
             sampling_rate = sampling_rate or config.get("sampling_rate")
             sample_rate = sample_rate or config.get("sample_rate")
@@ -234,7 +256,71 @@ class CAT(BaseModel, CodecMixin):
     @classmethod
     def from_config_file(cls, path: str | Path) -> "CAT":
         """Build CAT from a JSON config file or a HF model directory."""
-        return cls.from_hf_config(load_cat_config(path))
+        return cls(config_path=str(path))
+
+    @classmethod
+    def from_pretrained(cls, path: str | Path, strict: bool = True) -> "CAT":
+        """Load CAT directly from a Hugging Face-style safetensors directory."""
+        model = cls.from_config_file(path)
+        state = load_hf_safetensors(path)
+        model.load_state_dict(state, strict=strict)
+        return model
+
+    def to_hf_config(self) -> dict:
+        """Return a config dictionary compatible with official MOSS HF checkpoints."""
+        quantizer_kwargs = copy.deepcopy(self.quantizer_kwargs)
+        quantizer_kwargs["num_quantizers"] = quantizer_kwargs.get(
+            "num_quantizers", quantizer_kwargs.get("n_codebooks", self.n_codebooks)
+        )
+        quantizer_kwargs.pop("n_codebooks", None)
+        return {
+            "architectures": ["MossAudioTokenizerModel"],
+            "auto_map": {
+                "AutoConfig": "configuration_moss_audio_tokenizer.MossAudioTokenizerConfig",
+                "AutoModel": "modeling_moss_audio_tokenizer.MossAudioTokenizerModel",
+            },
+            "causal_transformer_context_duration": self.causal_context_duration,
+            "code_dim": quantizer_kwargs.get("output_dim", 768),
+            "decoder_kwargs": copy.deepcopy(self.decoder_kwargs),
+            "downsample_rate": self.downsample_rate,
+            "dtype": "float32",
+            "encoder_kwargs": copy.deepcopy(self.encoder_kwargs),
+            "model_type": "moss-audio-tokenizer",
+            "quantizer_kwargs": quantizer_kwargs,
+            "quantizer_type": quantizer_kwargs.get("quantizer_type", "rlfq"),
+            "sampling_rate": self.sample_rate,
+        }
+
+    def save_pretrained(
+        self,
+        save_directory: str | Path,
+        code_source_dir: str | Path | None = None,
+    ) -> None:
+        """Save CAT as a Hugging Face-style MOSS checkpoint directory."""
+        save_dir = Path(save_directory)
+        save_dir.mkdir(parents=True, exist_ok=True)
+
+        (save_dir / "config.json").write_text(
+            json.dumps(self.to_hf_config(), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        save_file(
+            {k: v.detach().cpu().contiguous() for k, v in self.state_dict().items()},
+            save_dir / "model.safetensors",
+        )
+
+        source = Path(code_source_dir) if code_source_dir else (
+            Path(self.hf_code_source_dir) if self.hf_code_source_dir else None
+        )
+        if source is not None:
+            for filename in (
+                "__init__.py",
+                "configuration_moss_audio_tokenizer.py",
+                "modeling_moss_audio_tokenizer.py",
+            ):
+                src = source / filename
+                if src.exists():
+                    shutil.copy2(src, save_dir / filename)
 
     # ------------------------------------------------------------------
     # CodecMixin hooks

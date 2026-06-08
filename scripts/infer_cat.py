@@ -56,31 +56,12 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 def load_model(checkpoint_dir: str, device: str) -> "CAT":
-    """Load a CAT model from a save_to_folder checkpoint."""
+    """Load a CAT model from a Hugging Face-style safetensors checkpoint."""
     sys.path.insert(0, str(Path(__file__).parent.parent))
     from audio_tokenizer.models.cat import CAT
 
     ckpt_dir = Path(checkpoint_dir)
-
-    # audiotools BaseModel.load_from_folder expects the *root* save folder
-    # (e.g. ".../best"), and it will append "/cat" internally.
-    # If user passes ".../best/cat", normalize back to ".../best".
-    load_root = ckpt_dir
-    if ckpt_dir.name == "cat" and (ckpt_dir / "weights.pth").exists():
-        load_root = ckpt_dir.parent
-    elif not (ckpt_dir / "cat").exists() and (ckpt_dir / "weights.pth").exists():
-        # Keep compatibility in case checkpoint_dir itself is already model folder.
-        load_root = ckpt_dir.parent
-
-    # PyTorch >=2.6 defaults torch.load(weights_only=True), which can break
-    # older/full checkpoints saved by audiotools with extra pickled metadata.
-    # This checkpoint is user-provided and trusted in local workflow.
-    model, _ = CAT.load_from_folder(
-        str(load_root),
-        map_location="cuda" if device == "cuda" else "cpu",
-        # map_location="cpu",
-        weights_only=False,
-    )
+    model = CAT.from_pretrained(ckpt_dir)
     model = model.to(device).eval()
     print(f"Loaded CAT from {ckpt_dir}  (sr={model.sample_rate} Hz)")
     return model
@@ -114,14 +95,7 @@ def load_semantic_head(
     from audio_tokenizer.semantic.llm_head import SemanticLLMHead
 
     ckpt_dir = Path(checkpoint_dir)
-    # Normalise to root dir (same logic as load_model)
-    load_root = ckpt_dir
-    if ckpt_dir.name == "cat" and (ckpt_dir / "weights.pth").exists():
-        load_root = ckpt_dir.parent
-    elif not (ckpt_dir / "cat").exists() and (ckpt_dir / "weights.pth").exists():
-        load_root = ckpt_dir.parent
-
-    sem_dir = load_root / "semantic_head"
+    sem_dir = ckpt_dir / "semantic_head"
     weights_path = sem_dir / "weights.pth"
     if not weights_path.exists():
         raise FileNotFoundError(

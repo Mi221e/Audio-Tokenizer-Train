@@ -117,8 +117,8 @@ class CausalSelfAttention(nn.Module):
         self.context = context
         self.max_period = max_period
 
-        self.qkv_proj = nn.Linear(d_model, 3 * d_model, bias=False)
-        self.out_proj = nn.Linear(d_model, d_model, bias=False)
+        self.in_projs = nn.ModuleList([nn.Linear(d_model, 3 * d_model, bias=False)])
+        self.out_projs = nn.ModuleList([nn.Linear(d_model, d_model, bias=False)])
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -128,7 +128,7 @@ class CausalSelfAttention(nn.Module):
             (B, T, C)
         """
         B, T, C = x.shape
-        qkv = self.qkv_proj(x)  # (B, T, 3C)
+        qkv = self.in_projs[0](x)  # (B, T, 3C)
         q, k, v = qkv.chunk(3, dim=-1)  # each (B, T, C)
 
         # Reshape to (B, H, T, D)
@@ -158,7 +158,7 @@ class CausalSelfAttention(nn.Module):
 
         x = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_bias, dropout_p=0.0)
         x = x.transpose(1, 2).contiguous().view(B, T, C)
-        return self.out_proj(x)
+        return self.out_projs[0](x)
 
 
 # ---------------------------------------------------------------------------
@@ -184,20 +184,18 @@ class CausalTransformerBlock(nn.Module):
     ):
         super().__init__()
         self.norm1 = nn.LayerNorm(d_model, eps=1e-5)
-        self.attn = CausalSelfAttention(d_model, num_heads, context, max_period)
-        self.ls1 = LayerScale(d_model, init=layer_scale)
+        self.self_attn = CausalSelfAttention(d_model, num_heads, context, max_period)
+        self.layer_scale_1 = LayerScale(d_model, init=layer_scale)
 
         self.norm2 = nn.LayerNorm(d_model, eps=1e-5)
-        self.ff = nn.Sequential(
-            nn.Linear(d_model, dim_feedforward, bias=False),
-            nn.GELU(),
-            nn.Linear(dim_feedforward, d_model, bias=False),
-        )
-        self.ls2 = LayerScale(d_model, init=layer_scale)
+        self.linear1 = nn.Linear(d_model, dim_feedforward, bias=False)
+        self.linear2 = nn.Linear(dim_feedforward, d_model, bias=False)
+        self.activation = F.gelu
+        self.layer_scale_2 = LayerScale(d_model, init=layer_scale)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = x + self.ls1(self.attn(self.norm1(x)))
-        x = x + self.ls2(self.ff(self.norm2(x)))
+        x = x + self.layer_scale_1(self.self_attn(self.norm1(x)))
+        x = x + self.layer_scale_2(self.linear2(self.activation(self.linear1(self.norm2(x)))))
         return x
 
 

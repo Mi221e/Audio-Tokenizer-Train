@@ -22,22 +22,11 @@ def get_model_device(model) -> torch.device:
 
 
 def load_cat_model(checkpoint_dir: str, device: str = "cpu"):
-    """Load a CAT checkpoint saved via ``save_to_folder``."""
+    """Load a CAT checkpoint saved as a Hugging Face-style safetensors directory."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from audio_tokenizer.models.cat import CAT
 
-    ckpt_dir = Path(checkpoint_dir)
-    load_root = ckpt_dir
-    if ckpt_dir.name == "cat" and (ckpt_dir / "weights.pth").exists():
-        load_root = ckpt_dir.parent
-    elif not (ckpt_dir / "cat").exists() and (ckpt_dir / "weights.pth").exists():
-        load_root = ckpt_dir.parent
-
-    model, _ = CAT.load_from_folder(
-        str(load_root),
-        map_location="cuda" if device == "cuda" else "cpu",
-        weights_only=False,
-    )
+    model = CAT.from_pretrained(checkpoint_dir)
     model = model.to(device).eval()
     return model
 
