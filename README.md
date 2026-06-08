@@ -12,6 +12,7 @@ not part of this repo surface.
 - `audio_tokenizer/models/`: tokenizer models and shared codec utilities.
 - `audio_tokenizer/nn/`: layers, quantizers, losses, and transformer blocks.
 - `audio_tokenizer/data/`: CAT tokenizer training dataset.
+- `audio_tokenizer/inference/`: CAT tokenizer inference helpers and CLI entry logic.
 - `audio_tokenizer/semantic/`: semantic LLM head for CAT training.
 - `audio_tokenizer/asr/`: CAT-ASR and CAT-CTC downstream models and data code.
 - `scripts/`: CAT tokenizer training, CAT inference, pretokenization, CAT-ASR,
