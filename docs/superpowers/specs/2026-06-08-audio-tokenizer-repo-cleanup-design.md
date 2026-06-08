@@ -62,14 +62,12 @@ tasks:
 - `scripts/train_cat_ctc.py`
 - `scripts/infer_cat_ctc.py`
 - `scripts/pretokenize_cat_asr.py`
-- `scripts/make_cat_asr_subset.py`
-- `scripts/run_train_cat_asr.sh`
-- `scripts/run_train_cat_ctc.sh`
-- `scripts/run_pretokenize_cat_asr.sh`
 
 Remove scripts that are outside the new repository surface:
 
 - Original DAC baseline training and no-adversarial training scripts.
+- Local run wrappers with machine-specific paths or credentials.
+- One-off manifest subset helpers that are not part of the documented workflow.
 - Descript DAC encode/decode/download CLI helpers.
 - Omni ASR/CTC training and inference scripts.
 - MUSHRA, EnCodec comparison, DAPS organization, and miscellaneous helper
