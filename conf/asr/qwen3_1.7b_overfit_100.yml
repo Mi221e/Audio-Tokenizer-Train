@@ -3,8 +3,8 @@ model_checkpoint: ""
 tokenizer_checkpoint: /data1/models/arc_audio_tokenizer/cat_base_continue_s2/latest
 output_dir: /data1/models/arc_audio_tokenizer/cat_asr_qwen3_1.7b_overfit100
 
-train_manifest: /home/chenmingzhen/Arc_Audio_Tokenizer/descript-audio-codec/data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
-val_manifest: /home/chenmingzhen/Arc_Audio_Tokenizer/descript-audio-codec/data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
+train_manifest: data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
+val_manifest: data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
 
 num_codebooks: 32
 codebook_size: 1024

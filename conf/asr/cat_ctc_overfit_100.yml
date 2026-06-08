@@ -1,7 +1,7 @@
 output_dir: /data1/models/arc_audio_tokenizer/cat_ctc_overfit100
 
-train_manifest: /home/chenmingzhen/Arc_Audio_Tokenizer/descript-audio-codec/data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
-val_manifest: /home/chenmingzhen/Arc_Audio_Tokenizer/descript-audio-codec/data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
+train_manifest: data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
+val_manifest: data/asr_subsets/gigaspeech2_dev_cat_asr_pretok_100.tsv
 
 ctc_tokenizer_path: ""
 ctc_lowercase: false
