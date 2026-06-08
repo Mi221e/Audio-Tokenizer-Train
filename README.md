@@ -1,9 +1,11 @@
 # Audio Tokenizer Train
 
-Training code for audio tokenizers. CAT is the primary supported tokenizer
-workflow in this repository. DAC is retained as a model type under
-`audio_tokenizer.models` for reference and future extension, but the original
-Descript DAC download/encode/decode CLI is not part of this repo surface.
+HF-compatible training and inference code for MOSS/CAT audio tokenizers.
+
+CAT is the primary supported tokenizer workflow in this repository. DAC is
+retained as a model type under `audio_tokenizer.models` for reference and
+future extension, but the original Descript DAC download/encode/decode CLI is
+not part of this repo surface.
 
 ## Repository Layout
 
