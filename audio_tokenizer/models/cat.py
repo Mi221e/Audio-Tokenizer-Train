@@ -2,7 +2,7 @@
 CAT: Causal Audio Tokenizer with Transformer.
 
 Reproduces the MOSS-Audio-Tokenizer architecture (arXiv:2602.10934) on top of
-the descript-audio-codec (DAC) training infrastructure.
+the shared audio tokenizer training infrastructure.
 
 Architecture overview:
   Encoder: 4 stages, each composed of PatchedPretransform + ProjectedTransformer
