@@ -5,10 +5,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import dac.asr.modeling_omni_asr as omni_asr_module
-from dac.asr.modeling_omni_asr import OmniQwenASRModel
-from dac.asr.raw_audio_dataset import OmniASRCollator
-from dac.asr.raw_audio_dataset import RawAudioTextSample
+import audio_tokenizer.asr.modeling_omni_asr as omni_asr_module
+from audio_tokenizer.asr.modeling_omni_asr import OmniQwenASRModel
+from audio_tokenizer.asr.raw_audio_dataset import OmniASRCollator
+from audio_tokenizer.asr.raw_audio_dataset import RawAudioTextSample
 
 
 class DummyTokenizer:

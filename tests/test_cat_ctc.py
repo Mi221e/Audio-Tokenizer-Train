@@ -1,10 +1,10 @@
 import numpy as np
 import torch
 
-from dac.asr.ctc_tokenizer import CharacterCTCTokenizer
-from dac.asr.dataset import CatCTCCollator
-from dac.asr.dataset import PretokenizedSample
-from dac.asr.modeling_cat_ctc import CATCTCModel
+from audio_tokenizer.asr.ctc_tokenizer import CharacterCTCTokenizer
+from audio_tokenizer.asr.dataset import CatCTCCollator
+from audio_tokenizer.asr.dataset import PretokenizedSample
+from audio_tokenizer.asr.modeling_cat_ctc import CATCTCModel
 
 
 def test_character_ctc_tokenizer_builds_and_decodes():

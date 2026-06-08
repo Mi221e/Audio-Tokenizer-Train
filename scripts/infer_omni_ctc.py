@@ -8,8 +8,8 @@ from pathlib import Path
 
 import torch
 
-from dac.asr.modeling_omni_ctc import OmniEncoderCTCModel
-from dac.asr.raw_audio_dataset import RawAudioTextDataset
+from audio_tokenizer.asr.modeling_omni_ctc import OmniEncoderCTCModel
+from audio_tokenizer.asr.raw_audio_dataset import RawAudioTextDataset
 
 
 def parse_args():

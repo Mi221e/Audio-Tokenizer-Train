@@ -8,11 +8,11 @@ from pathlib import Path
 
 import torch
 
-from dac.asr.cat_tokenizer import encode_audio_to_codes
-from dac.asr.cat_tokenizer import load_audio
-from dac.asr.cat_tokenizer import load_cat_model
-from dac.asr.cat_tokenizer import load_codes_file
-from dac.asr.modeling_cat_ctc import CATCTCModel
+from audio_tokenizer.asr.cat_tokenizer import encode_audio_to_codes
+from audio_tokenizer.asr.cat_tokenizer import load_audio
+from audio_tokenizer.asr.cat_tokenizer import load_cat_model
+from audio_tokenizer.asr.cat_tokenizer import load_codes_file
+from audio_tokenizer.asr.modeling_cat_ctc import CATCTCModel
 
 
 def parse_args():

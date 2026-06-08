@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import tqdm
 
-import dac
+import audio_tokenizer
 
 
 @argbind.bind(without_prefix=True, positional=True)
@@ -21,7 +21,7 @@ def main(
     ]
 
     with torch.no_grad():
-        model = dac.model.DAC.load(model_path).to(device)
+        model = audio_tokenizer.models.DAC.load(model_path).to(device)
         model.eval()
 
         codes = []

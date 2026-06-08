@@ -54,11 +54,11 @@ from torch.utils.data import DataLoader
 from torch.utils.data.distributed import DistributedSampler
 from torch.utils.tensorboard import SummaryWriter
 
-import dac
-from dac.model.cat import CAT
-from dac.model.discriminator import Discriminator
-from dac.nn.loss import CATMelSpectrogramLoss, GANLoss, SemanticCrossEntropyLoss
-from dac.data.dataset import AudioTextDataset, AudioTextBatch
+import audio_tokenizer
+from audio_tokenizer.models.cat import CAT
+from audio_tokenizer.models.discriminator import Discriminator
+from audio_tokenizer.nn.loss import CATMelSpectrogramLoss, GANLoss, SemanticCrossEntropyLoss
+from audio_tokenizer.data.dataset import AudioTextDataset, AudioTextBatch
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -281,7 +281,7 @@ def load(
 
     if use_semantic and llm_name:
         try:
-            from dac.semantic.llm_head import SemanticLLMHead
+            from audio_tokenizer.semantic.llm_head import SemanticLLMHead
 
             head = SemanticLLMHead(
                 llm_name=llm_name,

@@ -47,8 +47,8 @@ import numpy as np
 import torch
 
 if TYPE_CHECKING:
-    from dac.model.cat import CAT
-    from dac.semantic.llm_head import SemanticLLMHead
+    from audio_tokenizer.models.cat import CAT
+    from audio_tokenizer.semantic.llm_head import SemanticLLMHead
 
 
 # ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
 def load_model(checkpoint_dir: str, device: str) -> "CAT":
     """Load a CAT model from a save_to_folder checkpoint."""
     sys.path.insert(0, str(Path(__file__).parent.parent))
-    from dac.model.cat import CAT
+    from audio_tokenizer.models.cat import CAT
 
     ckpt_dir = Path(checkpoint_dir)
 
@@ -111,7 +111,7 @@ def load_semantic_head(
         SemanticLLMHead in eval mode on ``device``.
     """
     sys.path.insert(0, str(Path(__file__).parent.parent))
-    from dac.semantic.llm_head import SemanticLLMHead
+    from audio_tokenizer.semantic.llm_head import SemanticLLMHead
 
     ckpt_dir = Path(checkpoint_dir)
     # Normalise to root dir (same logic as load_model)

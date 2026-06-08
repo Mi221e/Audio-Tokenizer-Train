@@ -3,9 +3,9 @@ from pathlib import Path
 import argbind
 from audiotools import ml
 
-import dac
+import audio_tokenizer
 
-DAC = dac.model.DAC
+DAC = audio_tokenizer.models.DAC
 Accelerator = ml.Accelerator
 
 __MODEL_LATEST_TAGS__ = {

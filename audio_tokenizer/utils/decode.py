@@ -8,7 +8,7 @@ from audiotools import AudioSignal
 from tqdm import tqdm
 
 from dac import DACFile
-from dac.utils import load_model
+from audio_tokenizer.utils import load_model
 
 warnings.filterwarnings("ignore", category=UserWarning)
 

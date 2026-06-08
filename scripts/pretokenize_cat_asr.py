@@ -11,10 +11,10 @@ from pathlib import Path
 import numpy as np
 from tqdm import tqdm
 
-from dac.asr.cat_tokenizer import encode_audio_batch_to_codes
-from dac.asr.cat_tokenizer import encode_audio_to_codes
-from dac.asr.cat_tokenizer import load_audio_cpu
-from dac.asr.cat_tokenizer import load_cat_model
+from audio_tokenizer.asr.cat_tokenizer import encode_audio_batch_to_codes
+from audio_tokenizer.asr.cat_tokenizer import encode_audio_to_codes
+from audio_tokenizer.asr.cat_tokenizer import load_audio_cpu
+from audio_tokenizer.asr.cat_tokenizer import load_cat_model
 
 
 def parse_args():

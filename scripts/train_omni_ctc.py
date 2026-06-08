@@ -19,10 +19,10 @@ from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from dac.asr.ctc_tokenizer import CharacterCTCTokenizer
-from dac.asr.modeling_omni_ctc import OmniEncoderCTCModel
-from dac.asr.raw_audio_dataset import OmniCTCCollator
-from dac.asr.raw_audio_dataset import RawAudioTextDataset
+from audio_tokenizer.asr.ctc_tokenizer import CharacterCTCTokenizer
+from audio_tokenizer.asr.modeling_omni_ctc import OmniEncoderCTCModel
+from audio_tokenizer.asr.raw_audio_dataset import OmniCTCCollator
+from audio_tokenizer.asr.raw_audio_dataset import RawAudioTextDataset
 
 try:
     import yaml

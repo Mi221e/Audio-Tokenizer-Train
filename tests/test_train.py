@@ -10,7 +10,7 @@ import argbind
 import numpy as np
 from audiotools import AudioSignal
 
-from dac.__main__ import run
+from audio_tokenizer.__main__ import run
 
 
 def make_fake_data(data_dir=Path(__file__).parent / "assets"):

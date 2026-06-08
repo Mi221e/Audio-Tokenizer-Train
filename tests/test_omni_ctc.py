@@ -4,11 +4,11 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-import dac.asr.modeling_omni_ctc as omni_module
-from dac.asr.ctc_tokenizer import CharacterCTCTokenizer
-from dac.asr.modeling_omni_ctc import OmniEncoderCTCModel
-from dac.asr.raw_audio_dataset import OmniCTCCollator
-from dac.asr.raw_audio_dataset import RawAudioTextSample
+import audio_tokenizer.asr.modeling_omni_ctc as omni_module
+from audio_tokenizer.asr.ctc_tokenizer import CharacterCTCTokenizer
+from audio_tokenizer.asr.modeling_omni_ctc import OmniEncoderCTCModel
+from audio_tokenizer.asr.raw_audio_dataset import OmniCTCCollator
+from audio_tokenizer.asr.raw_audio_dataset import RawAudioTextSample
 
 
 class DummyFeatureExtractor:

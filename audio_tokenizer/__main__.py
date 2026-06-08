@@ -2,9 +2,9 @@ import sys
 
 import argbind
 
-from dac.utils import download
-from dac.utils.decode import decode
-from dac.utils.encode import encode
+from audio_tokenizer.utils import download
+from audio_tokenizer.utils.decode import decode
+from audio_tokenizer.utils.encode import encode
 
 STAGES = ["encode", "decode", "download"]
 

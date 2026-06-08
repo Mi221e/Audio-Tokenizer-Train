@@ -377,7 +377,7 @@ class CATMelSpectrogramLoss(MelSpectrogramLoss):
 
 
 class SemanticCrossEntropyLoss(nn.Module):
-    """Thin wrapper around :class:`~dac.semantic.llm_head.SemanticLLMHead`.
+    """Thin wrapper around :class:`~audio_tokenizer.semantic.llm_head.SemanticLLMHead`.
 
     This class exists so that ``SemanticCrossEntropyLoss`` can be discovered
     by the argbind ``filter_fn`` pattern (``"Loss" in fn.__name__``) and bound

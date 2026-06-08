@@ -21,9 +21,9 @@ import torch
 import torch.nn as nn
 from audiotools.ml import BaseModel
 
-from dac.model.base import CodecMixin
-from dac.nn.quantize import CATResidualVectorQuantize
-from dac.nn.transformer import (
+from audio_tokenizer.models.base import CodecMixin
+from audio_tokenizer.nn.quantize import CATResidualVectorQuantize
+from audio_tokenizer.nn.transformer import (
     PatchedPretransform,
     ProjectedTransformer,
     build_encoder_stage,

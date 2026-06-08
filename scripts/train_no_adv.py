@@ -19,7 +19,7 @@ from audiotools.ml.decorators import Tracker
 from audiotools.ml.decorators import when
 from torch.utils.tensorboard import SummaryWriter
 
-import dac
+import audio_tokenizer
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -62,7 +62,7 @@ def ExponentialLR(optimizer, gamma: float = 1.0):
 
 
 # Models
-DAC = argbind.bind(dac.model.DAC)
+DAC = argbind.bind(audio_tokenizer.models.DAC)
 
 # Data
 AudioDataset = argbind.bind(AudioDataset, "train", "val")
@@ -78,7 +78,7 @@ tfm = argbind.bind_module(transforms, "train", "val", filter_fn=filter_fn)
 
 # Loss
 filter_fn = lambda fn: hasattr(fn, "forward") and "Loss" in fn.__name__
-losses = argbind.bind_module(dac.nn.loss, filter_fn=filter_fn)
+losses = argbind.bind_module(audio_tokenizer.nn.loss, filter_fn=filter_fn)
 
 
 def get_infinite_loader(dataloader):

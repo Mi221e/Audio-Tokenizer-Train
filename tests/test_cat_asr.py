@@ -2,10 +2,10 @@ import numpy as np
 import pytest
 import torch
 
-from dac.asr.dataset import CatASRCollator
-from dac.asr.dataset import PretokenizedASRDataset
-from dac.asr.dataset import PretokenizedSample
-from dac.asr.cat_tokenizer import encode_audio_batch_to_codes
+from audio_tokenizer.asr.dataset import CatASRCollator
+from audio_tokenizer.asr.dataset import PretokenizedASRDataset
+from audio_tokenizer.asr.dataset import PretokenizedSample
+from audio_tokenizer.asr.cat_tokenizer import encode_audio_batch_to_codes
 from scripts.pretokenize_cat_asr import merge_shards
 from scripts.pretokenize_cat_asr import shard_manifest_path
 from scripts.train_cat_asr import metric_fn
@@ -182,7 +182,7 @@ except ImportError:  # pragma: no cover - optional dependency
     transformers = None
 
 if transformers is not None:
-    from dac.asr.modeling_cat_asr import CATASRModel
+    from audio_tokenizer.asr.modeling_cat_asr import CATASRModel
 
 
 def build_tiny_model():

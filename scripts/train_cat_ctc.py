@@ -19,10 +19,10 @@ from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from dac.asr.ctc_tokenizer import CharacterCTCTokenizer
-from dac.asr.dataset import CatCTCCollator
-from dac.asr.dataset import PretokenizedASRDataset
-from dac.asr.modeling_cat_ctc import CATCTCModel
+from audio_tokenizer.asr.ctc_tokenizer import CharacterCTCTokenizer
+from audio_tokenizer.asr.dataset import CatCTCCollator
+from audio_tokenizer.asr.dataset import PretokenizedASRDataset
+from audio_tokenizer.asr.modeling_cat_ctc import CATCTCModel
 
 try:
     import yaml

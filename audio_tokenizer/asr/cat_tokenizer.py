@@ -24,7 +24,7 @@ def get_model_device(model) -> torch.device:
 def load_cat_model(checkpoint_dir: str, device: str = "cpu"):
     """Load a CAT checkpoint saved via ``save_to_folder``."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from dac.model.cat import CAT
+    from audio_tokenizer.models.cat import CAT
 
     ckpt_dir = Path(checkpoint_dir)
     load_root = ckpt_dir

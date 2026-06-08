@@ -7,7 +7,7 @@ import torch.nn.functional as F
 from einops import rearrange
 from torch.nn.utils import weight_norm
 
-from dac.nn.layers import WNConv1d
+from audio_tokenizer.nn.layers import WNConv1d
 
 
 class VectorQuantize(nn.Module):

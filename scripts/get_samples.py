@@ -8,7 +8,7 @@ from audiotools.ml.decorators import Tracker
 from train import Accelerator
 from train import DAC
 
-from dac.compare.encodec import Encodec
+from audio_tokenizer.compare.encodec import Encodec
 
 Encodec = argbind.bind(Encodec)
 
