@@ -289,18 +289,27 @@ class CATResidualVectorQuantize(nn.Module):
         rvq_dim: int = 512,
         output_dim: int = 768,
         n_codebooks: int = 32,
+        num_quantizers: int = None,
         codebook_size: int = 1024,
         codebook_dim: Union[int, list] = 8,
         quantizer_dropout: float = 1.0,
+        quantizer_type: str = "rlfq",
     ):
         super().__init__()
+
+        if num_quantizers is not None:
+            n_codebooks = num_quantizers
+        if quantizer_type not in {"rlfq", "random_prefix_rlfq", "rvq", "spec_rvq"}:
+            raise ValueError(f"Unsupported CAT quantizer_type: {quantizer_type}")
 
         self.input_dim = input_dim
         self.rvq_dim = rvq_dim
         self.output_dim = output_dim
         self.n_codebooks = n_codebooks
+        self.num_quantizers = n_codebooks
         self.codebook_size = codebook_size
         self.quantizer_dropout = quantizer_dropout
+        self.quantizer_type = quantizer_type
 
         # Projections between encoder/decoder dim and internal rvq_dim
         self.input_proj = (

@@ -14,7 +14,10 @@ The CAT class inherits BaseModel + CodecMixin from DAC so that
   box, exactly as they do for the original DAC model.
 """
 
+import copy
+import json
 import math
+from pathlib import Path
 from typing import List, Optional, Union
 
 import torch
@@ -39,37 +42,53 @@ DEFAULT_ENCODER_KWARGS = [
     # Stage 0: raw waveform -> 100 Hz
     {"module_type": "PatchedPretransform", "patch_size": 240},
     {"module_type": "Transformer", "input_dimension": 240, "output_dimension": 384,
-     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072},
+     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     # Stage 1: 100 Hz -> 50 Hz
     {"module_type": "PatchedPretransform", "patch_size": 2},
     {"module_type": "Transformer", "input_dimension": 768, "output_dimension": 384,
-     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072},
+     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     # Stage 2: 50 Hz -> 25 Hz
     {"module_type": "PatchedPretransform", "patch_size": 2},
     {"module_type": "Transformer", "input_dimension": 768, "output_dimension": 640,
-     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072},
+     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     # Stage 3: 25 Hz -> 12.5 Hz
     {"module_type": "PatchedPretransform", "patch_size": 2},
     {"module_type": "Transformer", "input_dimension": 1280, "output_dimension": 768,
-     "d_model": 1280, "num_heads": 20, "num_layers": 32, "dim_feedforward": 5120},
+     "d_model": 1280, "num_heads": 20, "num_layers": 32, "dim_feedforward": 5120,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
 ]
 
 DEFAULT_DECODER_KWARGS = [
     # Mirror of encoder Stage 3
     {"module_type": "Transformer", "input_dimension": 768, "output_dimension": 1280,
-     "d_model": 1280, "num_heads": 20, "num_layers": 32, "dim_feedforward": 5120},
+     "d_model": 1280, "num_heads": 20, "num_layers": 32, "dim_feedforward": 5120,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     {"module_type": "PatchedPretransform", "patch_size": 2},
     # Mirror of encoder Stage 2
     {"module_type": "Transformer", "input_dimension": 640, "output_dimension": 768,
-     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072},
+     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     {"module_type": "PatchedPretransform", "patch_size": 2},
     # Mirror of encoder Stage 1
     {"module_type": "Transformer", "input_dimension": 384, "output_dimension": 768,
-     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072},
+     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     {"module_type": "PatchedPretransform", "patch_size": 2},
     # Mirror of encoder Stage 0
     {"module_type": "Transformer", "input_dimension": 384, "output_dimension": 240,
-     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072},
+     "d_model": 768, "num_heads": 12, "num_layers": 12, "dim_feedforward": 3072,
+     "causal": True, "conv_layout": True, "gating": "none", "layer_scale": 0.01,
+     "max_period": 10000, "norm": "layer_norm", "positional_embedding": "rope"},
     {"module_type": "PatchedPretransform", "patch_size": 240},
 ]
 
@@ -77,11 +96,30 @@ DEFAULT_QUANTIZER_KWARGS = {
     "input_dim": 768,
     "rvq_dim": 512,
     "output_dim": 768,
-    "n_codebooks": 32,
+    "num_quantizers": 32,
     "codebook_size": 1024,
     "codebook_dim": 8,
     "quantizer_dropout": 1.0,
+    "quantizer_type": "rlfq",
 }
+
+
+def normalize_quantizer_kwargs(quantizer_kwargs: dict) -> dict:
+    """Accept official HF and legacy repo quantizer config spellings."""
+    quantizer_kwargs = dict(quantizer_kwargs)
+    if "num_quantizers" in quantizer_kwargs and "n_codebooks" not in quantizer_kwargs:
+        quantizer_kwargs["n_codebooks"] = quantizer_kwargs["num_quantizers"]
+    quantizer_kwargs.setdefault("quantizer_dropout", 1.0)
+    quantizer_kwargs.setdefault("quantizer_type", "rlfq")
+    return quantizer_kwargs
+
+
+def load_cat_config(path: str | Path) -> dict:
+    """Load a CAT config JSON file or a HF model directory containing config.json."""
+    config_path = Path(path)
+    if config_path.is_dir():
+        config_path = config_path / "config.json"
+    return json.loads(config_path.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------
@@ -108,22 +146,50 @@ class CAT(BaseModel, CodecMixin):
 
     def __init__(
         self,
-        sample_rate: int = 24000,
-        downsample_rate: int = 1920,
-        causal_context_duration: float = 10.0,
+        sample_rate: int = None,
+        downsample_rate: int = None,
+        causal_context_duration: float = None,
         encoder_kwargs: Optional[List[dict]] = None,
         decoder_kwargs: Optional[List[dict]] = None,
         quantizer_kwargs: Optional[dict] = None,
+        sampling_rate: int = None,
+        config_path: str = "",
     ):
         super().__init__()
 
+        if config_path:
+            config = load_cat_config(config_path)
+            sampling_rate = sampling_rate or config.get("sampling_rate")
+            sample_rate = sample_rate or config.get("sample_rate")
+            downsample_rate = downsample_rate or config.get("downsample_rate")
+            causal_context_duration = (
+                causal_context_duration
+                if causal_context_duration is not None
+                else config.get("causal_transformer_context_duration")
+            )
+            encoder_kwargs = encoder_kwargs or config.get("encoder_kwargs")
+            decoder_kwargs = decoder_kwargs or config.get("decoder_kwargs")
+            quantizer_kwargs = quantizer_kwargs or config.get("quantizer_kwargs")
+
+        sample_rate = sample_rate or sampling_rate or 24000
+        downsample_rate = downsample_rate or 1920
+        if causal_context_duration is None:
+            causal_context_duration = 10.0
+
         self.sample_rate = sample_rate
+        self.sampling_rate = sample_rate
         self.downsample_rate = downsample_rate
         self.hop_length = downsample_rate  # alias used by CodecMixin
 
-        enc_kw = encoder_kwargs if encoder_kwargs is not None else DEFAULT_ENCODER_KWARGS
-        dec_kw = decoder_kwargs if decoder_kwargs is not None else DEFAULT_DECODER_KWARGS
-        quant_kw = dict(quantizer_kwargs if quantizer_kwargs is not None else DEFAULT_QUANTIZER_KWARGS)
+        enc_kw = copy.deepcopy(encoder_kwargs if encoder_kwargs is not None else DEFAULT_ENCODER_KWARGS)
+        dec_kw = copy.deepcopy(decoder_kwargs if decoder_kwargs is not None else DEFAULT_DECODER_KWARGS)
+        quant_kw = normalize_quantizer_kwargs(
+            quantizer_kwargs if quantizer_kwargs is not None else DEFAULT_QUANTIZER_KWARGS
+        )
+        self.encoder_kwargs = copy.deepcopy(enc_kw)
+        self.decoder_kwargs = copy.deepcopy(dec_kw)
+        self.quantizer_kwargs = copy.deepcopy(quant_kw)
+        self.causal_context_duration = causal_context_duration
 
         # Build encoder
         self.encoder = nn.ModuleList()
@@ -136,7 +202,9 @@ class CAT(BaseModel, CodecMixin):
         # Build quantizer
         self.quantizer = CATResidualVectorQuantize(**quant_kw)
         self.n_codebooks = self.quantizer.n_codebooks
+        self.num_quantizers = self.n_codebooks
         self.codebook_size = self.quantizer.codebook_size
+        self.quantizer_type = self.quantizer.quantizer_type
 
         # Build decoder  (context computed from the quantizer output frame rate)
         self.decoder = nn.ModuleList()
@@ -148,6 +216,25 @@ class CAT(BaseModel, CodecMixin):
 
         # Delay is 0 for a purely causal model (no lookahead)
         self.delay = 0
+
+    @classmethod
+    def from_hf_config(cls, config: dict) -> "CAT":
+        """Build CAT from an official Hugging Face MOSS config dictionary."""
+        return cls(
+            sampling_rate=config.get("sampling_rate", config.get("sample_rate", 24000)),
+            downsample_rate=config.get("downsample_rate", 1920),
+            causal_context_duration=config.get(
+                "causal_transformer_context_duration", 10.0
+            ),
+            encoder_kwargs=config.get("encoder_kwargs"),
+            decoder_kwargs=config.get("decoder_kwargs"),
+            quantizer_kwargs=config.get("quantizer_kwargs"),
+        )
+
+    @classmethod
+    def from_config_file(cls, path: str | Path) -> "CAT":
+        """Build CAT from a JSON config file or a HF model directory."""
+        return cls.from_hf_config(load_cat_config(path))
 
     # ------------------------------------------------------------------
     # CodecMixin hooks

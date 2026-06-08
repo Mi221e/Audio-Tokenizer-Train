@@ -188,6 +188,7 @@ def load(
     accel: ml.Accelerator,
     tracker: Tracker,
     save_path: str,
+    generator_config: str = "",
     resume_from: str = "",
     resume: bool = False,
     tag: str = "latest",
@@ -231,7 +232,8 @@ def load(
                 "Refusing to continue with random initialization."
             )
 
-    generator = CAT() if generator is None else generator
+    if generator is None:
+        generator = CAT(config_path=generator_config) if generator_config else CAT()
     tracker.print(generator)
     _sample_rate = generator.sample_rate  # cache before prepare_model wraps it
 
@@ -616,6 +618,7 @@ def train(
     accel: ml.Accelerator,
     seed: int = 0,
     save_path: str = "ckpt",
+    generator_config: str = "",
     num_iters: int = 520000,
     save_iters: list = [50000, 100000, 200000, 300000, 500000],
     sample_freq: int = 10000,
@@ -658,6 +661,7 @@ def train(
 
     state = load(
         args, accel, tracker, save_path,
+        generator_config=generator_config,
         resume_from=resume_from,
         resume=resume, tag=tag, load_weights=load_weights,
         training_stage=training_stage,

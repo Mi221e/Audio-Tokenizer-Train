@@ -54,9 +54,19 @@ def apply_rope(
     sin_ = sin_.unsqueeze(1)
 
     def rotate(x):
-        # x: (B, H, T, D)
-        x1, x2 = x[..., :half], x[..., half:]
-        return torch.cat([x1 * cos_ - x2 * sin_, x1 * sin_ + x2 * cos_], dim=-1)
+        # Official MOSS rotates adjacent even/odd dimension pairs, not
+        # first-half/second-half pairs.
+        x_dtype = x.dtype
+        dims = x.shape[:-1]
+        x = x.view(*dims, half, 2)
+        x_real = x[..., 0].float()
+        x_imag = x[..., 1].float()
+        out_real = x_real * cos_ - x_imag * sin_
+        out_imag = x_real * sin_ + x_imag * cos_
+        return torch.stack(
+            [out_real.to(x_dtype), out_imag.to(x_dtype)],
+            dim=-1,
+        ).view(*dims, D)
 
     return rotate(q), rotate(k)
 

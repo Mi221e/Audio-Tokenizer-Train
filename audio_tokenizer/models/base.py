@@ -267,7 +267,9 @@ class CodecMixin:
 
         for i in range_fn(0, codes.shape[-1], chunk_length):
             c = codes[..., i : i + chunk_length].to(self.device)
-            z = self.quantizer.from_codes(c)[0]
+            z = self.quantizer.from_codes(c)
+            if isinstance(z, tuple):
+                z = z[0]
             r = self.decode(z)
             recons.append(r.to(original_device))
 
